@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shine Bank | Unified Core Banking & Operations Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="dark-theme">
+    <!-- Background Glow Elements -->
+    <div class="background-glow bg-glow-1"></div>
+    <div class="background-glow bg-glow-2"></div>
+
+    <!-- App Container -->
+    <div class="app-wrapper">
+        <!-- TOP NAVIGATION BAR (Visible after Login) -->
+        <header class="app-header hidden" id="appHeader">
+            <div class="header-logo">
+                <div class="logo-icon">SB</div>
+                <div class="logo-text">
+                    <h1>SHINE BANK</h1>
+                    <span>Unified CBS & Operations Hub</span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div class="user-badge">
+                    <div class="user-avatar" id="headerAvatar">S</div>
+                    <div class="user-info">
+                        <span class="user-name" id="headerUserName">Supervisor Name</span>
+                        <span class="user-role" id="headerUserRole">Administrator</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-icon" id="themeToggle" title="Toggle Theme">
+                    <i data-lucide="sun" id="themeIcon"></i>
+                </button>
+                <button class="btn btn-danger btn-icon" id="logoutBtn" title="Logout">
+                    <i data-lucide="log-out"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- 1. LOGIN GATE SCREEN -->
+            <section class="screen-container" id="loginScreen">
+                <div class="login-card glass-panel">
+                    <div class="login-header">
+                        <div class="bank-logo-large">SB</div>
+                        <h2>SHINE BANK</h2>
+                        <p>Core Banking & Team Operations Portal</p>
+                    </div>
+
+                    <!-- Traditional Login Form -->
+                    <form id="loginForm" class="login-form">
+                        <div class="form-group">
+                            <label for="loginUsername" class="form-label">Username</label>
+                            <input type="text" id="loginUsername" class="form-control" placeholder="Enter username (e.g., admin, teller, rohan)" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="loginPassword" class="form-label">Password</label>
+                            <input type="password" id="loginPassword" class="form-control" placeholder="Enter password (e.g., admin123, rohan123)" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i data-lucide="shield-check"></i> Sign In to Terminal
+                        </button>
+                    </form>
+
+                    <div class="divider">
+                        <span>OR SELECT WORKSPACE ROLE (DEMO)</span>
+                    </div>
+
+                    <!-- Quick Workspace Access (Supervisor) -->
+                    <div class="role-select-option supervisor-role" id="selectSupervisorDemo">
+                        <div class="role-icon">
+                            <i data-lucide="shield"></i>
+                        </div>
+                        <div class="role-details">
+                            <h3>Supervisor / Branch Manager Portal</h3>
+                            <p>Verify staff productivity, review master logs, approve KYCs, and configure staff user accounts.</p>
+                        </div>
+                        <span class="badge badge-gold">Admin</span>
+                    </div>
+
+                    <div class="divider">
+                        <span>EMPLOYEE QUICK LOGIN</span>
+                    </div>
+
+                    <!-- Employee Grid for Quick Selection -->
+                    <div class="employee-grid" id="loginEmployeeGrid">
+                        <!-- Injected dynamically via JS -->
+                    </div>
+
+                    <div class="login-footer">
+                        <p>Authorized Shine Bank Staff Only. Session logs are monitored.</p>
+                        <p style="margin-top: 10px; font-size: 0.9em;">New Staff? <button type="button" id="switchToRegisterBtn" class="btn-link" style="background: none; border: none; color: var(--gold-primary); cursor: pointer; text-decoration: underline;">Register here</button></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. REGISTRATION SCREEN -->
+            <section class="screen-container hidden" id="registrationScreen">
+                <div class="login-card glass-panel">
+                    <div class="login-header">
+                        <div class="bank-logo-large">SB</div>
+                        <h2>SHINE BANK</h2>
+                        <p>New Staff Registration</p>
+                    </div>
+
+                    <!-- Registration Form -->
+                    <form id="registrationForm" class="login-form">
+                        <div class="form-group">
+                            <label for="regFullName" class="form-label">Full Name</label>
+                            <input type="text" id="regFullName" class="form-control" placeholder="Enter your full name" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="regRole" class="form-label">Role</label>
+                            <select id="regRole" class="form-control" required>
+                                <option value="">-- Select Role --</option>
+                                <option value="Supervisor">Supervisor / Branch Manager</option>
+                                <option value="Employee">Employee</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="regDepartment" class="form-label">Department</label>
+                            <select id="regDepartment" class="form-control" required>
+                                <option value="">-- Select Department --</option>
+                                <option value="Administration">Administration</option>
+                                <option value="Branch Management">Branch Management</option>
+                                <option value="Loan Processing">Loan Processing</option>
+                                <option value="Customer Support">Customer Support</option>
+                                <option value="Risk & Compliance">Risk & Compliance</option>
+                                <option value="IT Operations">IT Operations</option>
+                                <option value="Finance">Finance</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="regUsername" class="form-label">Username</label>
+                            <input type="text" id="regUsername" class="form-control" placeholder="Choose a unique username" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="regPassword" class="form-label">Password</label>
+                            <input type="password" id="regPassword" class="form-control" placeholder="Enter a strong password" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="regConfirmPassword" class="form-label">Confirm Password</label>
+                            <input type="password" id="regConfirmPassword" class="form-control" placeholder="Confirm your password" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i data-lucide="user-plus"></i> Create Account
+                        </button>
+                    </form>
+
+                    <div class="login-footer">
+                        <p>Already have an account? <button type="button" id="switchToLoginBtn" class="btn-link" style="background: none; border: none; color: var(--gold-primary); cursor: pointer; text-decoration: underline;">Sign In</button></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. SUPERVISOR PORTAL SCREEN -->
+            <section class="screen-container hidden" id="supervisorScreen">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card glass-panel card-gold">
+                        <div class="metric-icon"><i data-lucide="clock"></i></div>
+                        <div class="metric-value" id="supMetricHours">0.0h</div>
+                        <div class="metric-label">Total Hours Logged</div>
+                    </div>
+                    <div class="metric-card glass-panel">
+                        <div class="metric-icon"><i data-lucide="check-square"></i></div>
+                        <div class="metric-value" id="supMetricTasks">0 / 0</div>
+                        <div class="metric-label">Tasks Completed</div>
+                    </div>
+                    <div class="metric-card glass-panel">
+                        <div class="metric-icon"><i data-lucide="users"></i></div>
+                        <div class="metric-value" id="supMetricActive">0</div>
+                        <div class="metric-label">Active Employees Today</div>
+                    </div>
+                    <div class="metric-card glass-panel card-blue">
+                        <div class="metric-icon"><i data-lucide="wallet"></i></div>
+                        <div class="metric-value" id="supMetricAssets">NPR 0.00</div>
+                        <div class="metric-label">Branch Vault Liquidity</div>
+                    </div>
+                </div>
+
+                <!-- Main Dashboard Layout -->
+                <div class="dashboard-layout">
+                    <!-- Left Column: Charts and Real-time monitors -->
+                    <div class="dashboard-left">
+                        <!-- Analytics Charts Card -->
+                        <div class="charts-container glass-panel">
+                            <div class="section-header">
+                                <h3><i data-lucide="bar-chart-3"></i> Operations Analytics</h3>
+                                <p class="sub-text">Visual charts tracking work hours and branch task categories</p>
+                            </div>
+                            <div class="charts-grid">
+                                <div class="chart-wrapper">
+                                    <span class="chart-title">Work Hours per Employee</span>
+                                    <canvas id="hoursBarChart"></canvas>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <span class="chart-title">Task Distribution by Category</span>
+                                    <canvas id="tasksDoughnutChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Employee Activity monitor -->
+                        <div class="table-container glass-panel">
+                            <div class="section-header">
+                                <h3><i data-lucide="activity"></i> Staff Live Activity Monitor</h3>
+                                <span class="badge badge-success" style="margin-left: 10px;">Tracking Active</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Staff Member</th>
+                                            <th>Dept / Role</th>
+                                            <th>Current Status</th>
+                                            <th>Current Active Task</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="teamStatusTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- KYC Approval Queue -->
+                        <div class="table-container glass-panel">
+                            <div class="section-header">
+                                <h3><i data-lucide="user-check"></i> Customer KYC Authorization Desk</h3>
+                                <p class="sub-text">Approve or reject customer profiles filed by Tellers</p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>KYC ID</th>
+                                            <th>Customer Name</th>
+                                            <th>Citizenship No.</th>
+                                            <th>Date of Birth</th>
+                                            <th>Mobile</th>
+                                            <th>Status</th>
+                                            <th>Authorization</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="kycApprovalTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Forms and Management Consoles -->
+                    <div class="dashboard-right">
+                        <!-- Assign task to employee -->
+                        <div class="glass-panel form-panel">
+                            <div class="section-header">
+                                <h3><i data-lucide="plus-circle"></i> Delegate Operations Task</h3>
+                                <p class="sub-text">Assign tasks to employee work queues</p>
+                            </div>
+                            <form id="assignTaskForm">
+                                <div class="form-group">
+                                    <label for="taskTitle" class="form-label">Task Name</label>
+                                    <input type="text" id="taskTitle" class="form-control" placeholder="e.g., Verify home loan requests" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="taskAssignee" class="form-label">Assign To</label>
+                                        <select id="taskAssignee" class="form-control" required>
+                                            <!-- Filled dynamically -->
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="taskCategory" class="form-label">Category</label>
+                                        <select id="taskCategory" class="form-control" required>
+                                            <option value="Loan Processing">Loan Processing</option>
+                                            <option value="Customer Support">Customer Support</option>
+                                            <option value="Compliance & Audit">Compliance & Audit</option>
+                                            <option value="IT Operations">IT Operations</option>
+                                            <option value="Branch Operations">Branch Operations</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="taskPriority" class="form-label">Priority</label>
+                                        <select id="taskPriority" class="form-control" required>
+                                            <option value="Low">Low</option>
+                                            <option value="Medium" selected>Medium</option>
+                                            <option value="High">High</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="taskDeadline" class="form-label">Due Date</label>
+                                        <input type="date" id="taskDeadline" class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="taskDescription" class="form-label">Description / Work instructions</label>
+                                    <textarea id="taskDescription" class="form-control" rows="3" placeholder="Detail the instructions here..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full">
+                                    <i data-lucide="send"></i> Dispatch Task
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Staff Maintenance Console (Admin Console) -->
+                        <div class="glass-panel form-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="user-plus"></i> Staff Registry & Accounts</h3>
+                                <p class="sub-text">Maintain and create bank user accounts</p>
+                            </div>
+                            <form id="createUserForm">
+                                <div class="form-group">
+                                    <label for="staffName" class="form-label">Full Name</label>
+                                    <input type="text" id="staffName" class="form-control" placeholder="e.g., Binod Acharya" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="staffUsername" class="form-label">Username</label>
+                                    <input type="text" id="staffUsername" class="form-control" placeholder="e.g., binod.shine" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="staffPassword" class="form-label">Password</label>
+                                        <input type="password" id="staffPassword" class="form-control" placeholder="pass123" required>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="staffRole" class="form-label">System Role</label>
+                                        <select id="staffRole" class="form-control" required>
+                                            <option value="Employee">Employee / Teller</option>
+                                            <option value="Supervisor">Supervisor / Manager</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="staffDept" class="form-label">Department</label>
+                                    <select id="staffDept" class="form-control" required>
+                                        <option value="Branch Operations">Branch Operations</option>
+                                        <option value="Loan Processing">Loan Processing</option>
+                                        <option value="Customer Support">Customer Support</option>
+                                        <option value="Risk & Compliance">Risk & Compliance</option>
+                                        <option value="IT Operations">IT Operations</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-gold btn-full">
+                                    <i data-lucide="user-check"></i> Register User Account
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Sections: Audit logs -->
+                <!-- A. Master Operations work logs -->
+                <div class="table-container glass-panel mt-6">
+                    <div class="section-header flex-row justify-between align-center">
+                        <div>
+                            <h3><i data-lucide="file-spreadsheet"></i> Master Operations Log</h3>
+                            <p class="sub-text">Consolidated work logs detailing exactly what work was done ("k k kaam garyo") and time spent</p>
+                        </div>
+                        <button class="btn btn-secondary" id="exportLogsBtn">
+                            <i data-lucide="download"></i> Export Logs (CSV)
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Employee</th>
+                                    <th>Category</th>
+                                    <th>Task Name</th>
+                                    <th>Detailed Activity ("k k kaam garyo")</th>
+                                    <th>Hours Spent</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="masterLogsTableBody">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- B. CBS General Transaction Ledger -->
+                <div class="table-container glass-panel mt-6">
+                    <div class="section-header">
+                        <h3><i data-lucide="database"></i> Bank Transaction Ledger (General Audit)</h3>
+                        <p class="sub-text">Branch ledger listing all teller deposits, withdrawals, and FD updates</p>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Transaction ID</th>
+                                    <th>Account No</th>
+                                    <th>Transaction Type</th>
+                                    <th>Amount (NPR)</th>
+                                    <th>Running Balance</th>
+                                    <th>Teller</th>
+                                    <th>Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ledgerTableBody">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- C. Reports & Analytics Dashboard -->
+                <div class="glass-panel mt-6">
+                    <div class="section-header">
+                        <h3><i data-lucide="bar-chart-2"></i> Business Reports & Analytics</h3>
+                        <p class="sub-text">Generate and view daily, customer, and transaction reports</p>
+                    </div>
+
+                    <!-- Report Tabs -->
+                    <div class="tab-filters mt-4" id="reportTabs" style="margin-bottom: 24px;">
+                        <button class="tab-btn active" data-report="daily">Daily Report</button>
+                        <button class="tab-btn" data-report="customer">Customer Report</button>
+                        <button class="tab-btn" data-report="performance">Employee Performance</button>
+                        <button class="tab-btn" data-report="transaction">Transaction Report</button>
+                    </div>
+
+                    <!-- Daily Report -->
+                    <div id="dailyReportContent" class="report-content">
+                        <div class="form-row mt-4">
+                            <div class="form-group">
+                                <label for="dailyReportDate">Select Date</label>
+                                <input type="date" id="dailyReportDate" value="">
+                            </div>
+                            <button class="btn btn-secondary" id="generateDailyReportBtn">Generate Report</button>
+                        </div>
+                        <div id="dailyReportDisplay" class="mt-6" style="display: none;">
+                            <div class="metrics-grid">
+                                <div class="metric-card glass-panel">
+                                    <div class="metric-value" id="dailyTotalDeposits">0.00</div>
+                                    <div class="metric-label">Total Deposits</div>
+                                </div>
+                                <div class="metric-card glass-panel">
+                                    <div class="metric-value" id="dailyTotalWithdrawals">0.00</div>
+                                    <div class="metric-label">Total Withdrawals</div>
+                                </div>
+                                <div class="metric-card glass-panel">
+                                    <div class="metric-value" id="dailyNetFlow">0.00</div>
+                                    <div class="metric-label">Net Cash Flow</div>
+                                </div>
+                                <div class="metric-card glass-panel">
+                                    <div class="metric-value" id="dailyTxCount">0</div>
+                                    <div class="metric-label">Transactions Processed</div>
+                                </div>
+                            </div>
+                            <div id="dailyReportDetails" class="mt-4"></div>
+                        </div>
+                    </div>
+
+                    <!-- Customer Report -->
+                    <div id="customerReportContent" class="report-content hidden">
+                        <div class="form-row mt-4">
+                            <div class="form-group">
+                                <label for="customerReportStatus">KYC Status</label>
+                                <select id="customerReportStatus">
+                                    <option value="">All Status</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Approved">Approved</option>
+                                    <option value="Rejected">Rejected</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-secondary" id="generateCustomerReportBtn">Generate Report</button>
+                        </div>
+                        <div class="table-responsive mt-6" id="customerReportTable" style="display: none;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Customer ID</th>
+                                        <th>Full Name</th>
+                                        <th>KYC Status</th>
+                                        <th>Account Count</th>
+                                        <th>Total Balance</th>
+                                        <th>Joined Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customerReportBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Performance Report -->
+                    <div id="performanceReportContent" class="report-content hidden">
+                        <div class="form-row mt-4">
+                            <div class="form-group">
+                                <label for="perfFromDate">From Date</label>
+                                <input type="date" id="perfFromDate">
+                            </div>
+                            <div class="form-group">
+                                <label for="perfToDate">To Date</label>
+                                <input type="date" id="perfToDate">
+                            </div>
+                            <button class="btn btn-secondary" id="generatePerfReportBtn">Generate Report</button>
+                        </div>
+                        <div class="table-responsive mt-6" id="perfReportTable" style="display: none;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Employee Name</th>
+                                        <th>Department</th>
+                                        <th>Tasks Completed</th>
+                                        <th>Total Hours</th>
+                                        <th>Working Days</th>
+                                        <th>Avg Hours/Task</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="perfReportBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Transaction Report -->
+                    <div id="transactionReportContent" class="report-content hidden">
+                        <div class="form-row mt-4">
+                            <div class="form-group">
+                                <label for="txFromDate">From Date</label>
+                                <input type="date" id="txFromDate">
+                            </div>
+                            <div class="form-group">
+                                <label for="txToDate">To Date</label>
+                                <input type="date" id="txToDate">
+                            </div>
+                            <button class="btn btn-secondary" id="generateTxReportBtn">Generate Report</button>
+                        </div>
+                        <div class="metrics-grid mt-6" id="txReportSummary" style="display: none;">
+                            <div class="metric-card glass-panel">
+                                <div class="metric-value" id="txReportDeposits">0.00</div>
+                                <div class="metric-label">Total Deposits</div>
+                            </div>
+                            <div class="metric-card glass-panel">
+                                <div class="metric-value" id="txReportWithdrawals">0.00</div>
+                                <div class="metric-label">Total Withdrawals</div>
+                            </div>
+                            <div class="metric-card glass-panel">
+                                <div class="metric-value" id="txReportNetFlow">0.00</div>
+                                <div class="metric-label">Net Flow</div>
+                            </div>
+                            <div class="metric-card glass-panel">
+                                <div class="metric-value" id="txReportCount">0</div>
+                                <div class="metric-label">Total Transactions</div>
+                            </div>
+                        </div>
+                        <div class="table-responsive mt-6" id="txReportTable" style="display: none;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Transaction ID</th>
+                                        <th>Customer</th>
+                                        <th>Account</th>
+                                        <th>Type</th>
+                                        <th>Amount</th>
+                                        <th>Teller</th>
+                                        <th>Timestamp</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="txReportBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. EMPLOYEE / TELLER PORTAL SCREEN -->
+            <section class="screen-container hidden" id="employeeScreen">
+                <div class="teller-workspace">
+                    <!-- Sidebar: Switches between CBS actions and Time Tracker Tasks -->
+                    <div class="workspace-sidebar">
+                        <!-- Navigation tabs -->
+                        <div class="glass-panel nav-panel">
+                            <h3><i data-lucide="layout-grid"></i> CBS Operations</h3>
+                            <ul class="teller-nav-links">
+                                <li class="active" data-target="cbsKycTab"><i data-lucide="user-plus"></i> Customer KYC Form</li>
+                                <li data-target="cbsAccountOpenTab"><i data-lucide="wallet"></i> Open Account</li>
+                                <li data-target="cbsTransactionTab"><i data-lucide="banknote"></i> Deposit & Withdraw</li>
+                                <li data-target="cbsFdTab"><i data-lucide="percent"></i> Term Fixed Deposit</li>
+                                <li data-target="cbsLoanTab"><i data-lucide="landmark"></i> Loan Application</li>
+                                <li data-target="cbsTransferTab"><i data-lucide="shuffle"></i> Money Transfer</li>
+                                <li data-target="cbsStatementTab"><i data-lucide="file-text"></i> Account Statement</li>
+                                <li data-target="cbsAccountsListTab"><i data-lucide="database"></i> Customer Directory</li>
+                            </ul>
+                        </div>
+
+                        <!-- Live stopwatch timer card -->
+                        <div class="glass-panel tracker-sidebar-card text-center" id="liveTimerCard">
+                            <span class="tracker-card-badge">LIVE TRACKER</span>
+
+                            <div class="stopwatch-display">
+                                <div class="stopwatch-time" id="timerClock">00:00:00</div>
+                                <span class="stopwatch-status" id="timerStatusText">No Task Selected</span>
+                            </div>
+
+                            <div class="active-task-display hidden" id="activeTaskDisplayPanel">
+                                <span class="active-task-label">CURRENT ACTIVE TASK:</span>
+                                <h4 class="active-task-title" id="activeTaskTitleText">No Active Task</h4>
+                                <span class="badge badge-gold" id="activeTaskCategoryText">Category</span>
+                            </div>
+
+                            <div class="timer-controls">
+                                <button class="btn btn-secondary btn-large" id="startTimerBtn" disabled>
+                                    <i data-lucide="play"></i> Start Stopwatch
+                                </button>
+                                <button class="btn btn-warning btn-large hidden" id="pauseTimerBtn">
+                                    <i data-lucide="pause"></i> Pause Stopwatch
+                                </button>
+                                <button class="btn btn-success btn-large" id="stopTimerBtn" disabled>
+                                    <i data-lucide="check"></i> Submit Work & Log
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Manual Time Entry (Offline logging) -->
+                        <div class="glass-panel form-panel">
+                            <div class="section-header">
+                                <h3><i data-lucide="edit-3"></i> Manual Work Logger</h3>
+                                <p class="sub-text">Log hours spent offline directly</p>
+                            </div>
+                            <form id="manualLogForm">
+                                <div class="form-group">
+                                    <label for="manualTaskName" class="form-label">Task Title</label>
+                                    <input type="text" id="manualTaskName" class="form-control" placeholder="e.g., Customer Verification call" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="manualCategory" class="form-label">Category</label>
+                                        <select id="manualCategory" class="form-control" required>
+                                            <option value="Loan Processing">Loan Processing</option>
+                                            <option value="Customer Support">Customer Support</option>
+                                            <option value="Compliance & Audit">Compliance & Audit</option>
+                                            <option value="IT Operations">IT Operations</option>
+                                            <option value="Branch Operations">Branch Operations</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="manualHours" class="form-label">Hours</label>
+                                        <input type="number" id="manualHours" class="form-control" min="0.1" max="10" step="0.1" placeholder="1.5" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="manualNotes" class="form-label">Work Done Details ("k k kaam garyo")</label>
+                                    <textarea id="manualNotes" class="form-control" rows="2" placeholder="Details of the work completed during this period..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-gold btn-full">
+                                    <i data-lucide="plus"></i> Add Manual Log
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Main Core Banking Desk & Tasks Display -->
+                    <div class="workspace-main">
+                        <!-- Metric Summary Cards -->
+                        <div class="metrics-grid mb-6">
+                            <div class="metric-card glass-panel card-gold">
+                                <div class="metric-icon"><i data-lucide="clock"></i></div>
+                                <div class="metric-value" id="empMetricHours">0.0h</div>
+                                <div class="metric-label">Hours Logged Today</div>
+                            </div>
+                            <div class="metric-card glass-panel">
+                                <div class="metric-icon"><i data-lucide="clipboard-check"></i></div>
+                                <div class="metric-value" id="empMetricCompleted">0</div>
+                                <div class="metric-label">Completed Tasks</div>
+                            </div>
+                            <div class="metric-card glass-panel">
+                                <div class="metric-icon"><i data-lucide="list-todo"></i></div>
+                                <div class="metric-value" id="empMetricPending">0</div>
+                                <div class="metric-label">Pending Assigned Tasks</div>
+                            </div>
+                        </div>
+
+                        <!-- CBS TABS WORKSPACE -->
+                        <!-- TAB 1: KYC Profile Entry Form -->
+                        <div class="teller-tab-content glass-panel" id="cbsKycTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="user-plus"></i> Customer KYC Registration</h3>
+                                <p class="sub-text">Register customer identity profile. Profile must be verified & approved by Supervisor before opening accounts.</p>
+                            </div>
+                            <form id="kycRegisterForm">
+                                <div class="form-group">
+                                    <label for="kycName" class="form-label">Full Name (Matching citizenship / passport)</label>
+                                    <input type="text" id="kycName" class="form-control" placeholder="e.g., Ram Bahadur Shrestha" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="kycDoc" class="form-label">Citizenship Number</label>
+                                        <input type="text" id="kycDoc" class="form-control" placeholder="e.g., 27-01-72-04893" required>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="kycDob" class="form-label">Date of Birth</label>
+                                        <input type="date" id="kycDob" class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="kycEmail" class="form-label">Email Address</label>
+                                        <input type="email" id="kycEmail" class="form-control" placeholder="e.g., ram@gmail.com">
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="kycPhone" class="form-label">Mobile Phone No.</label>
+                                        <input type="tel" id="kycPhone" class="form-control" placeholder="e.g., 9851000000" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="send"></i> File KYC For Supervisor Approval
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- TAB 2: Open Account -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsAccountOpenTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="wallet"></i> Account Opening Desk</h3>
+                                <p class="sub-text">Create Savings or Current deposit account linked to verified customer profile</p>
+                            </div>
+                            <form id="accountOpenForm">
+                                <div class="form-group">
+                                    <label for="openAccountKycId" class="form-label">Select KYC Approved Customer Profile</label>
+                                    <select id="openAccountKycId" class="form-control" required>
+                                        <!-- Dynamically filled with approved customer profiles -->
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="openAccountType" class="form-label">Account Scheme / Type</label>
+                                    <select id="openAccountType" class="form-control" required>
+                                        <option value="Savings">Savings Account (Daily Interest)</option>
+                                        <option value="Current">Current Account (Business account)</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="plus-circle"></i> Initialize & Open Bank Account
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- TAB 3: Cash Transactions Counter (Deposit / Withdrawal) -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsTransactionTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="banknote"></i> Deposit / Withdrawal Cash Counter</h3>
+                                <p class="sub-text">Process quick cash deposit and cash withdrawal operations</p>
+                            </div>
+                            <form id="transactionForm">
+                                <div class="form-group">
+                                    <label for="txAccountNo" class="form-label">Account Number</label>
+                                    <input type="text" id="txAccountNo" class="form-control" placeholder="e.g., SB-100201" required>
+                                </div>
+
+                                <!-- Dynamic Client verified data box -->
+                                <div class="client-verification-card hidden" id="clientVerificationBox">
+                                    <div class="client-details">
+                                        <div>
+                                            <span class="label">ACCOUNT HOLDER:</span>
+                                            <span class="value" id="verifyClientName">Client Full Name</span>
+                                        </div>
+                                        <div>
+                                            <span class="label">CURRENT LEDGER BALANCE:</span>
+                                            <span class="value text-gold" id="verifyClientBalance">NPR 0.00</span>
+                                        </div>
+                                    </div>
+                                    <span class="badge badge-success">ACTIVE LEDGER</span>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="txType" class="form-label">Transaction Mode</label>
+                                        <select id="txType" class="form-control" required>
+                                            <option value="Deposit">Deposit Cash</option>
+                                            <option value="Withdrawal">Withdraw Cash</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="txAmount" class="form-label">Cash Amount (NPR)</label>
+                                        <input type="number" id="txAmount" class="form-control" min="1" step="0.01" placeholder="e.g., 10000" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="check-square"></i> Authorize & Process Transaction
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- TAB 4: Fixed Deposit Term Lock -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsFdTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="percent"></i> Create Term Fixed Deposit (FD)</h3>
+                                <p class="sub-text">Deduct savings account balance to lock into term deposit sheet</p>
+                            </div>
+                            <form id="fdForm">
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="fdAccountNo" class="form-label">Source Savings Account</label>
+                                        <input type="text" id="fdAccountNo" class="form-control" placeholder="SB-200101" required>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="fdPrincipal" class="form-label">Principal Amount (NPR)</label>
+                                        <input type="number" id="fdPrincipal" class="form-control" min="5000" step="100" placeholder="Minimum NPR 5,000" required>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="fdTenure" class="form-label">Lock Tenure (Months)</label>
+                                        <select id="fdTenure" class="form-control" required>
+                                            <option value="3">3 Months</option>
+                                            <option value="6">6 Months</option>
+                                            <option value="12" selected>12 Months (1 Year)</option>
+                                            <option value="24">24 Months (2 Years)</option>
+                                            <option value="60">60 Months (5 Years)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="fdRate" class="form-label">Interest Rate (% P.A.)</label>
+                                        <input type="number" id="fdRate" class="form-control" min="1" max="15" step="0.05" value="9.25" required>
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic calculations card -->
+                                <div class="calculator-output-card">
+                                    <div class="calc-grid">
+                                        <div>
+                                            <span class="calc-label">Total Interest Accrued</span>
+                                            <span class="calc-value" id="calcInterest">NPR 0.00</span>
+                                        </div>
+                                        <div>
+                                            <span class="calc-label">Maturity Ledger Balance</span>
+                                            <span class="calc-value text-gold" id="calcMaturity">NPR 0.00</span>
+                                        </div>
+                                        <div>
+                                            <span class="calc-label">Expected Maturity Date</span>
+                                            <span class="calc-value" id="calcMaturityDate">YYYY-MM-DD</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="lock"></i> Open Term Fixed Deposit
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- TAB 5: Loan Application -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsLoanTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="landmark"></i> Loan Application & Management</h3>
+                                <p class="sub-text">Apply for personal, home, vehicle, or business loans</p>
+                            </div>
+                            <form id="loanApplicationForm">
+                                <div class="form-group">
+                                    <label for="loanAccountNo">Loan Account / Customer ID</label>
+                                    <input type="text" id="loanAccountNo" placeholder="Select account" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="loanType">Loan Type</label>
+                                        <select id="loanType" required>
+                                            <option value="">Select Loan Type</option>
+                                            <option value="Personal">Personal Loan</option>
+                                            <option value="Home">Home Loan</option>
+                                            <option value="Vehicle">Vehicle Loan</option>
+                                            <option value="Business">Business Loan</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="loanAmount">Loan Amount (NPR)</label>
+                                        <input type="number" id="loanAmount" placeholder="Amount" min="10000" required>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="loanRate">Interest Rate (% p.a.)</label>
+                                        <input type="number" id="loanRate" placeholder="8.5" step="0.1" min="1" max="25" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="loanTenure">Tenure (Months)</label>
+                                        <input type="number" id="loanTenure" placeholder="60" min="6" max="180" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <p class="info-box"><strong>Monthly EMI:</strong> <span id="loanEmiDisplay">--</span> NPR</p>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="check"></i> Apply for Loan
+                                </button>
+                            </form>
+
+                            <!-- Active Loans List -->
+                            <div class="section-header mt-6">
+                                <h3><i data-lucide="list"></i> Active Loans</h3>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Loan ID</th>
+                                            <th>Type</th>
+                                            <th>Amount</th>
+                                            <th>Monthly EMI</th>
+                                            <th>Status</th>
+                                            <th>Applied Date</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="loansListTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- TAB 6: Money Transfer -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsTransferTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="shuffle"></i> Inter-Account Money Transfer</h3>
+                                <p class="sub-text">Transfer funds between Shine Bank accounts</p>
+                            </div>
+                            <form id="moneyTransferForm">
+                                <div class="form-group">
+                                    <label for="transferFromAccount">From Account (Debit)</label>
+                                    <input type="text" id="transferFromAccount" placeholder="Source account number" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="transferToAccount">To Account (Credit)</label>
+                                    <input type="text" id="transferToAccount" placeholder="Destination account number" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="transferAmount">Amount (NPR)</label>
+                                        <input type="number" id="transferAmount" placeholder="Amount" min="100" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="transferReference">Reference/Purpose</label>
+                                        <input type="text" id="transferReference" placeholder="e.g., Salary, Bill Payment" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <p class="info-box" id="transferCheckBalance">Check source account balance</p>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="send"></i> Process Transfer
+                                </button>
+                            </form>
+
+                            <!-- Transfer History -->
+                            <div class="section-header mt-6">
+                                <h3><i data-lucide="history"></i> Recent Transfers</h3>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Transfer ID</th>
+                                            <th>From Account</th>
+                                            <th>To Account</th>
+                                            <th>Amount</th>
+                                            <th>Reference</th>
+                                            <th>Date & Time</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="transfersListTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- TAB 7: Account Statement -->
+                        <div class="teller-tab-content glass-panel hidden" id="cbsStatementTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="file-text"></i> Account Statement Generator</h3>
+                                <p class="sub-text">View and download account transaction history</p>
+                            </div>
+                            <form id="statementGeneratorForm">
+                                <div class="form-group">
+                                    <label for="statementAccountNo">Account Number</label>
+                                    <input type="text" id="statementAccountNo" placeholder="Enter account number" required>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="statementFromDate">From Date</label>
+                                        <input type="date" id="statementFromDate" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="statementToDate">To Date</label>
+                                        <input type="date" id="statementToDate" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full mt-6">
+                                    <i data-lucide="download"></i> Generate Statement
+                                </button>
+                            </form>
+
+                            <!-- Statement Display -->
+                            <div class="section-header mt-6" id="statementDisplaySection" style="display: none;">
+                                <div id="statementHeader"></div>
+                            </div>
+                            <div class="table-responsive" id="statementTableContainer" style="display: none;">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date & Time</th>
+                                            <th>Transaction ID</th>
+                                            <th>Type</th>
+                                            <th>Amount</th>
+                                            <th>Running Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="statementTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="teller-tab-content glass-panel hidden" id="cbsAccountsListTab">
+                            <div class="section-header">
+                                <h3><i data-lucide="folder-search"></i> Savings & Current Deposit Ledger</h3>
+                                <p class="sub-text">Branch profiles lists and available balances</p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Account No.</th>
+                                            <th>Account Holder</th>
+                                            <th>Account Type</th>
+                                            <th>Ledger Balance</th>
+                                            <th>Status</th>
+                                            <th>Opened Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="accountsListTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="section-header mt-6">
+                                <h3><i data-lucide="file-check"></i> Term Fixed Deposit Certificates</h3>
+                                <p class="sub-text">List of active FD deposits currently locked in vault ledger</p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>FD Cert No.</th>
+                                            <th>Savings Account</th>
+                                            <th>Holder Name</th>
+                                            <th>Principal</th>
+                                            <th>Tenure</th>
+                                            <th>Rate</th>
+                                            <th>Maturity Amount</th>
+                                            <th>Maturity Date</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="fdListTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Task Queue list (for stopwatch interactions) -->
+                        <div class="glass-panel mt-6" style="padding: 24px;">
+                            <div class="section-header flex-row justify-between align-center">
+                                <div>
+                                    <h3><i data-lucide="clipboard-list"></i> My Personal Task Queue</h3>
+                                    <p class="sub-text">Select a pending task assigned to you and start the stopwatch timer to track hours</p>
+                                </div>
+                                <div class="tab-filters" id="taskFilters">
+                                    <button class="tab-btn active" data-filter="all">All</button>
+                                    <button class="tab-btn" data-filter="Pending">Pending</button>
+                                    <button class="tab-btn" data-filter="In Progress">In Progress</button>
+                                    <button class="tab-btn" data-filter="Completed">Completed</button>
+                                </div>
+                            </div>
+                            <div class="tasks-list-grid" id="employeeTasksContainer">
+                                <!-- Injected via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Employee personal work log history table -->
+                        <div class="table-container glass-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="history"></i> My Performance & Work Log History</h3>
+                                <p class="sub-text">History of logged work sessions containing notes submitted to Supervisor</p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Task Title</th>
+                                            <th>Category</th>
+                                            <th>Summary notes Submitted ("k k kaam garyo")</th>
+                                            <th>Time spent</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="employeeHistoryTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 4. SUBMIT DETAILED WORK NOTES MODAL -->
+    <div class="modal-overlay hidden" id="workLogModal">
+        <div class="modal-card glass-panel">
+            <div class="modal-header">
+                <h3><i data-lucide="clipboard-edit"></i> Submit Daily Work Summary</h3>
+                <button class="modal-close" id="closeModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Verify details and log what you completed. This summary goes directly to your Supervisor.</p>
+
+                <div class="modal-task-info">
+                    <div>
+                        <span class="label">Task:</span>
+                        <span class="value" id="modalTaskTitle">Task Title Here</span>
+                    </div>
+                    <div>
+                        <span class="label">Time Logged:</span>
+                        <span class="value text-gold" id="modalTimeSpent">00:00:00</span>
+                    </div>
+                </div>
+
+                <form id="submitLogForm">
+                    <div class="form-group">
+                        <label for="workNotes" class="form-label">What specific work did you do? ("k k kaam garyo?")</label>
+                        <textarea id="workNotes" class="form-control" rows="4" placeholder="Detail your tasks (e.g., Checked loan documents of 4 clients, resolved 3 pending compliance queries, wrote a status email)." required></textarea>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" id="cancelModalBtn">Resume Tracking</button>
+                        <button type="submit" class="btn btn-success">
+                            <i data-lucide="check"></i> Submit Work & Log
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. CASH VOUCHER PRINT SLIP MODAL -->
+    <div class="modal-overlay hidden" id="receiptModal">
+        <div class="receipt-card">
+            <div class="receipt-header">
+                <div class="receipt-logo">SB</div>
+                <h3>SHINE RESUNGA DEVELOPMENT BANK</h3>
+                <span>Branch Operations Teller Receipt</span>
+            </div>
+
+            <div class="receipt-body">
+                <div class="receipt-row">
+                    <span class="label">Receipt ID:</span>
+                    <span class="value" id="recTxId">TX-10001</span>
+                </div>
+                <div class="receipt-row">
+                    <span class="label">Timestamp:</span>
+                    <span class="value" id="recTimestamp">2026-06-15 10:30:15</span>
+                </div>
+                <div class="receipt-divider"></div>
+                <div class="receipt-row">
+                    <span class="label">Account No:</span>
+                    <span class="value" id="recAccountNo">SB-200101</span>
+                </div>
+                <div class="receipt-row">
+                    <span class="label">Account Holder:</span>
+                    <span class="value" id="recName">Client Full Name</span>
+                </div>
+                <div class="receipt-row">
+                    <span class="label">Transaction Mode:</span>
+                    <span class="value" id="recType">Deposit</span>
+                </div>
+                <div class="receipt-divider"></div>
+                <div class="receipt-row-large">
+                    <span class="label">Voucher Amount:</span>
+                    <span class="value text-gold" id="recAmount">NPR 0.00</span>
+                </div>
+                <div class="receipt-row">
+                    <span class="label">Post Ledger Balance:</span>
+                    <span class="value" id="recBalance">NPR 0.00</span>
+                </div>
+            </div>
+
+            <div class="receipt-footer">
+                <div class="signature-section">
+                    <div class="sig-block">
+                        <div class="sig-line"></div>
+                        <span>Customer Signature</span>
+                    </div>
+                    <div class="sig-block">
+                        <div class="sig-line-teller" id="recTellerSig">Rohan</div>
+                        <span>Authorized Teller Signature</span>
+                    </div>
+                </div>
+                <p>Thank you for banking with Shine Bank.</p>
+                <div class="print-actions">
+                    <button class="btn btn-secondary" id="closeReceiptBtn">Dismiss</button>
+                    <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print slip</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification System -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
