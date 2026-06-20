@@ -44,6 +44,9 @@
                 <button class="btn btn-secondary btn-icon" id="themeToggle" title="Toggle Theme">
                     <i data-lucide="sun" id="themeIcon"></i>
                 </button>
+                <button class="btn btn-secondary btn-icon" id="langToggle" title="Toggle Language (English / नेपाली)" style="margin-left: 8px;">
+                    <i data-lucide="languages"></i>
+                </button>
                 <button class="btn btn-danger btn-icon" id="logoutBtn" title="Logout">
                     <i data-lucide="log-out"></i>
                 </button>
@@ -148,6 +151,11 @@
                         </div>
 
                         <div class="form-group">
+                            <label for="regEmail" class="form-label">Email Address</label>
+                            <input type="email" id="regEmail" class="form-control" placeholder="Enter your email (e.g., name@shinebank.npl)" required>
+                        </div>
+
+                        <div class="form-group">
                             <label for="regUsername" class="form-label">Username</label>
                             <input type="text" id="regUsername" class="form-control" placeholder="Choose a unique username" required>
                         </div>
@@ -196,6 +204,30 @@
                         <div class="metric-icon"><i data-lucide="wallet"></i></div>
                         <div class="metric-value" id="supMetricAssets">NPR 0.00</div>
                         <div class="metric-label">Branch Vault Liquidity</div>
+                    </div>
+                </div>
+
+                <!-- Banking Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card glass-panel">
+                        <div class="metric-icon"><i data-lucide="users-check"></i></div>
+                        <div class="metric-value" id="supMetricCustomers">0</div>
+                        <div class="metric-label">Total Customers (KYC)</div>
+                    </div>
+                    <div class="metric-card glass-panel card-green">
+                        <div class="metric-icon"><i data-lucide="bank"></i></div>
+                        <div class="metric-value" id="supMetricActiveAccounts">0</div>
+                        <div class="metric-label">Active Bank Accounts</div>
+                    </div>
+                    <div class="metric-card glass-panel">
+                        <div class="metric-icon"><i data-lucide="alert-circle"></i></div>
+                        <div class="metric-value" id="supMetricPendingKYC">0</div>
+                        <div class="metric-label">Pending KYC Approvals</div>
+                    </div>
+                    <div class="metric-card glass-panel card-orange">
+                        <div class="metric-icon"><i data-lucide="trending-up"></i></div>
+                        <div class="metric-value" id="supMetricTodayDeposits">NPR 0.00</div>
+                        <div class="metric-label">Today's Deposits</div>
                     </div>
                 </div>
 
@@ -265,6 +297,33 @@
                                         </tr>
                                     </thead>
                                     <tbody id="kycApprovalTableBody">
+                                        <!-- Injected via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Loan Authorization Desk -->
+                        <div class="table-container glass-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="landmark"></i> Loan Authorization Desk</h3>
+                                <p class="sub-text">Review, approve, or disburse customer loan applications</p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Loan ID</th>
+                                            <th>Customer Name</th>
+                                            <th>Account No.</th>
+                                            <th>Loan Type</th>
+                                            <th>Amount (NPR)</th>
+                                            <th>EMI (NPR)</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="loanApprovalTableBody">
                                         <!-- Injected via JS -->
                                     </tbody>
                                 </table>
@@ -369,6 +428,149 @@
                                     <i data-lucide="user-check"></i> Register User Account
                                 </button>
                             </form>
+                        </div>
+
+                        <!-- Bulk Admin Creation Card -->
+                        <div class="glass-panel form-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="users"></i> Create Multiple Admins / Supervisors</h3>
+                                <p class="sub-text">Add multiple supervisor accounts one by one</p>
+                            </div>
+                            <form id="bulkCreateAdminsForm">
+                                <div id="adminsContainer" style="margin-bottom: 15px;">
+                                    <!-- Admin input fields will be added here -->
+                                </div>
+                                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                                    <button type="button" id="addAdminBtn" class="btn btn-secondary">
+                                        <i data-lucide="plus"></i> Add Another Admin
+                                    </button>
+                                    <button type="submit" class="btn btn-gold btn-full">
+                                        <i data-lucide="check"></i> Create All Admins
+                                    </button>
+                                </div>
+                            </form>
+                            <div id="bulkAdminsStatusMessage" style="margin-top: 15px; padding: 10px; border-radius: 8px; display: none;">
+                                <!-- Status message will appear here -->
+                            </div>
+                        </div>
+
+                        <!-- Email Staff Card -->
+                        <div class="glass-panel form-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="mail"></i> Send Email to Staff</h3>
+                                <p class="sub-text">Send emails to bank staff members</p>
+                            </div>
+                            <form id="emailStaffForm">
+                                <div class="form-group">
+                                    <label for="emailRecipients" class="form-label">Recipients</label>
+                                    <select id="emailRecipients" class="form-control" required>
+                                        <option value="all">📧 Send to All Active Staff</option>
+                                        <option value="select">Select Specific Staff Members</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="staffMembersSelect" style="display: none;">
+                                    <label for="staffCheckboxes" class="form-label">Select Staff</label>
+                                    <div id="staffCheckboxes" class="staff-checkbox-group" style="max-height: 150px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 8px;">
+                                        <!-- Checkboxes will be injected here -->
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="emailSubject" class="form-label">Email Subject</label>
+                                    <input type="text" id="emailSubject" class="form-control" placeholder="e.g., Quarterly Performance Review" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="emailBody" class="form-label">Email Content</label>
+                                    <textarea id="emailBody" class="form-control" rows="4" placeholder="Type your email message here..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full">
+                                    <i data-lucide="send"></i> Send Email
+                                </button>
+                            </form>
+                            <div id="emailStatusMessage" style="margin-top: 15px; padding: 10px; border-radius: 8px; display: none;">
+                                <!-- Status message will appear here -->
+                            </div>
+                        </div>
+
+                        <!-- Log Problem / Task Card -->
+                        <div class="glass-panel form-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="alert-circle"></i> Log Problem / Assign Task</h3>
+                                <p class="sub-text">Create and assign problems or tasks to staff members</p>
+                            </div>
+                            <form id="logProblemForm">
+                                <div class="form-group">
+                                    <label for="problemTitle" class="form-label">Problem / Task Title</label>
+                                    <input type="text" id="problemTitle" class="form-control" placeholder="e.g., Printer Setup, Network Issue, Loan Document Review" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="problemDescription" class="form-label">Description / Details</label>
+                                    <textarea id="problemDescription" class="form-control" rows="3" placeholder="Describe the problem or task details..." required></textarea>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="problemCategory" class="form-label">Category</label>
+                                        <select id="problemCategory" class="form-control" required>
+                                            <option value="">Select Category</option>
+                                            <option value="IT Operations">IT Operations</option>
+                                            <option value="Branch Operations">Branch Operations</option>
+                                            <option value="Loan Processing">Loan Processing</option>
+                                            <option value="Customer Support">Customer Support</option>
+                                            <option value="Compliance & Audit">Compliance & Audit</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="problemPriority" class="form-label">Priority</label>
+                                        <select id="problemPriority" class="form-control" required>
+                                            <option value="High">🔴 High (Urgent)</option>
+                                            <option value="Medium" selected>🟡 Medium (Important)</option>
+                                            <option value="Low">🟢 Low (Can Wait)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group col-6">
+                                        <label for="problemAssignee" class="form-label">Assign To</label>
+                                        <select id="problemAssignee" class="form-control" required>
+                                            <option value="">Select Staff Member</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-6">
+                                        <label for="problemDueDate" class="form-label">Due Date</label>
+                                        <input type="date" id="problemDueDate" class="form-control" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full">
+                                    <i data-lucide="plus"></i> Log Problem / Assign Task
+                                </button>
+                            </form>
+                            <div id="problemStatusMessage" style="margin-top: 15px; padding: 10px; border-radius: 8px; display: none;">
+                                <!-- Status message will appear here -->
+                            </div>
+                        </div>
+
+                        <!-- Publish Notice Card -->
+                        <div class="glass-panel form-panel mt-6">
+                            <div class="section-header">
+                                <h3><i data-lucide="megaphone"></i> Publish Notice / Announcement</h3>
+                                <p class="sub-text">Broadcast messages to all staff members</p>
+                            </div>
+                            <form id="publishNoticeForm">
+                                <div class="form-group">
+                                    <label for="noticeTitle" class="form-label">Notice Title</label>
+                                    <input type="text" id="noticeTitle" class="form-control" placeholder="e.g., System Downtime Notice" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="noticeContent" class="form-label">Announcement Content</label>
+                                    <textarea id="noticeContent" class="form-control" rows="3" placeholder="Compose announcement details here..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-gold btn-full">
+                                    <i data-lucide="send"></i> Post Notice
+                                </button>
+                            </form>
+
+                            <div class="notice-list-supervisor mt-4" id="noticeListSupervisor" style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto;">
+                                <!-- Notice items with delete option will be injected here -->
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -588,6 +790,56 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- D. Bulk Email to Department Staff -->
+                <div class="glass-panel mt-6">
+                    <div class="section-header">
+                        <h3><i data-lucide="mail"></i> Send Email to Department Staff</h3>
+                        <p class="sub-text">Compose and send messages to all staff in a specific department</p>
+                    </div>
+                    <form id="bulkEmailForm">
+                        <div class="form-group">
+                            <label for="emailDepartment" class="form-label">Select Department</label>
+                            <select id="emailDepartment" class="form-control" required>
+                                <option value="">-- Select Department --</option>
+                                <option value="Administration">Administration</option>
+                                <option value="Branch Management">Branch Management</option>
+                                <option value="Loan Processing">Loan Processing</option>
+                                <option value="Customer Support">Customer Support</option>
+                                <option value="Risk & Compliance">Risk & Compliance</option>
+                                <option value="IT Operations">IT Operations</option>
+                                <option value="Finance">Finance</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="emailSubject" class="form-label">Email Subject</label>
+                            <input type="text" id="emailSubject" class="form-control" placeholder="Enter email subject" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="emailBody" class="form-label">Message</label>
+                            <textarea id="emailBody" class="form-control" placeholder="Compose your message here..." rows="6" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="send"></i> Send Email to Department
+                        </button>
+                    </form>
+                    <div id="staffListPreview" style="display: none; margin-top: 20px;">
+                        <h4 style="color: var(--text-primary); margin-bottom: 10px;">Recipients in this department:</h4>
+                        <div id="staffPreviewList" class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Role</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="staffPreviewBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- 3. EMPLOYEE / TELLER PORTAL SCREEN -->
@@ -635,6 +887,16 @@
                                 <button class="btn btn-success btn-large" id="stopTimerBtn" disabled>
                                     <i data-lucide="check"></i> Submit Work & Log
                                 </button>
+                            </div>
+                        </div>
+
+                        <!-- Team Announcements Notice Board -->
+                        <div class="glass-panel notice-board-card mt-6" style="padding: 20px;">
+                            <div class="section-header" style="margin-bottom: 12px;">
+                                <h3 style="font-size: 15px;"><i data-lucide="megaphone" style="color: var(--gold-primary);"></i> Team Announcements</h3>
+                            </div>
+                            <div class="notices-feed" id="employeeNoticesFeed" style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
+                                <!-- Notices will be dynamically injected here -->
                             </div>
                         </div>
 
@@ -874,12 +1136,12 @@
                             <form id="loanApplicationForm">
                                 <div class="form-group">
                                     <label for="loanAccountNo">Loan Account / Customer ID</label>
-                                    <input type="text" id="loanAccountNo" placeholder="Select account" required>
+                                    <input type="text" id="loanAccountNo" class="form-control" placeholder="Select account" required>
                                 </div>
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label for="loanType">Loan Type</label>
-                                        <select id="loanType" required>
+                                        <select id="loanType" class="form-control" required>
                                             <option value="">Select Loan Type</option>
                                             <option value="Personal">Personal Loan</option>
                                             <option value="Home">Home Loan</option>
@@ -889,17 +1151,17 @@
                                     </div>
                                     <div class="form-group">
                                         <label for="loanAmount">Loan Amount (NPR)</label>
-                                        <input type="number" id="loanAmount" placeholder="Amount" min="10000" required>
+                                        <input type="number" id="loanAmount" class="form-control" placeholder="Amount" min="10000" required>
                                     </div>
                                 </div>
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label for="loanRate">Interest Rate (% p.a.)</label>
-                                        <input type="number" id="loanRate" placeholder="8.5" step="0.1" min="1" max="25" required>
+                                        <input type="number" id="loanRate" class="form-control" placeholder="8.5" step="0.1" min="1" max="25" required>
                                     </div>
                                     <div class="form-group">
                                         <label for="loanTenure">Tenure (Months)</label>
-                                        <input type="number" id="loanTenure" placeholder="60" min="6" max="180" required>
+                                        <input type="number" id="loanTenure" class="form-control" placeholder="60" min="6" max="180" required>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -943,20 +1205,20 @@
                             <form id="moneyTransferForm">
                                 <div class="form-group">
                                     <label for="transferFromAccount">From Account (Debit)</label>
-                                    <input type="text" id="transferFromAccount" placeholder="Source account number" required>
+                                    <input type="text" id="transferFromAccount" class="form-control" placeholder="Source account number" required>
                                 </div>
                                 <div class="form-group">
                                     <label for="transferToAccount">To Account (Credit)</label>
-                                    <input type="text" id="transferToAccount" placeholder="Destination account number" required>
+                                    <input type="text" id="transferToAccount" class="form-control" placeholder="Destination account number" required>
                                 </div>
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label for="transferAmount">Amount (NPR)</label>
-                                        <input type="number" id="transferAmount" placeholder="Amount" min="100" required>
+                                        <input type="number" id="transferAmount" class="form-control" placeholder="Amount" min="100" required>
                                     </div>
                                     <div class="form-group">
                                         <label for="transferReference">Reference/Purpose</label>
-                                        <input type="text" id="transferReference" placeholder="e.g., Salary, Bill Payment" required>
+                                        <input type="text" id="transferReference" class="form-control" placeholder="e.g., Salary, Bill Payment" required>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -1000,16 +1262,16 @@
                             <form id="statementGeneratorForm">
                                 <div class="form-group">
                                     <label for="statementAccountNo">Account Number</label>
-                                    <input type="text" id="statementAccountNo" placeholder="Enter account number" required>
+                                    <input type="text" id="statementAccountNo" class="form-control" placeholder="Enter account number" required>
                                 </div>
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label for="statementFromDate">From Date</label>
-                                        <input type="date" id="statementFromDate" required>
+                                        <input type="date" id="statementFromDate" class="form-control" required>
                                     </div>
                                     <div class="form-group">
                                         <label for="statementToDate">To Date</label>
-                                        <input type="date" id="statementToDate" required>
+                                        <input type="date" id="statementToDate" class="form-control" required>
                                     </div>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-full mt-6">
@@ -1020,6 +1282,9 @@
                             <!-- Statement Display -->
                             <div class="section-header mt-6" id="statementDisplaySection" style="display: none;">
                                 <div id="statementHeader"></div>
+                                <button type="button" class="btn btn-success btn-sm mt-3" id="downloadStatementPdf" style="display: none;">
+                                    <i data-lucide="file-pdf"></i> Download as PDF
+                                </button>
                             </div>
                             <div class="table-responsive" id="statementTableContainer" style="display: none;">
                                 <table class="data-table">
@@ -1229,6 +1494,7 @@
                 <div class="print-actions">
                     <button class="btn btn-secondary" id="closeReceiptBtn">Dismiss</button>
                     <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print slip</button>
+                    <button class="btn btn-success" id="downloadReceiptPdf"><i data-lucide="file-pdf"></i> Download PDF</button>
                 </div>
             </div>
         </div>

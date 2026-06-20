@@ -1,0 +1,36 @@
+[{
+        "name": "Rajesh Poudel",
+        "username": "rajesh.admin",
+        "password": "admin@123",
+        "department": "Administration",
+        "email": "rajesh.admin@shinebank.npl"
+    },
+    {
+        "name": "Priya Shrestha",
+        "username": "priya.branch",
+        "password": "branch@456",
+        "department": "Branch Management",
+        "email": "priya.branch@shinebank.npl"
+    },
+    {
+        "name": "Amit Sharma",
+        "username": "amit.loan",
+        "password": "loan@789",
+        "department": "Loan Processing",
+        "email": "amit.loan@shinebank.npl"
+    },
+    {
+        "name": "Nisha Gautam",
+        "username": "nisha.support",
+        "password": "support@012",
+        "department": "Customer Support",
+        "email": "nisha.support@shinebank.npl"
+    },
+    {
+        "name": "Vikram Limbu",
+        "username": "vikram.risk",
+        "password": "risk@345",
+        "department": "Risk & Compliance",
+        "email": "vikram.risk@shinebank.npl"
+    }
+]

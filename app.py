@@ -3,19 +3,61 @@ import sqlite3
 import time
 import smtplib
 from datetime import datetime, timedelta
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, send_file
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from io import BytesIO
+from reportlab.lib.pagesizes import letter, A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, PageBreak
+from reportlab.lib import colors
+from reportlab.pdfgen import canvas
+
+try:
+    import bcrypt
+except ImportError:
+    bcrypt = None
+    print("⚠️  WARNING: bcrypt not installed. Run: pip install bcrypt")
+    print("   Passwords will be stored in plain text (NOT SECURE)")
 
 app = Flask(__name__)
 
 DB_FILE = "shine_bank_unified.db"
+
+# --- PASSWORD SECURITY ---
+def hash_password(password):
+    """Hash password using bcrypt. Falls back to plain text if bcrypt unavailable."""
+    if bcrypt:
+        try:
+            return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+        except Exception as e:
+            print(f"Warning: Password hashing failed: {e}. Using plain text.")
+            return password
+    return password  # Fallback: plain text (NOT SECURE)
+
+def verify_password(stored_hash, provided_password):
+    """Verify password against hash. Handles both bcrypt and plain text."""
+    if not provided_password:
+        return False
+    
+    try:
+        if bcrypt and stored_hash.startswith('$2'):
+            # It's a bcrypt hash
+            return bcrypt.checkpw(provided_password.encode('utf-8'), stored_hash.encode('utf-8'))
+        else:
+            # Fallback to plain text comparison (for existing unencrypted passwords)
+            return stored_hash == provided_password
+    except Exception as e:
+        print(f"Error verifying password: {e}")
+        return False
 
 # --- EMAIL CONFIGURATION ---
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
 SENDER_EMAIL = "shinebank.npl@gmail.com"  # Change this to your email
 SENDER_PASSWORD = "your_app_password"  # Use App Password for Gmail
+TEST_MODE = True  # Set to False when you have real Gmail credentials
 
 def send_email(recipient_email, subject, body, is_html=False, email_type="General", related_to=None):
     """Send email notification and log it"""
@@ -30,27 +72,154 @@ def send_email(recipient_email, subject, body, is_html=False, email_type="Genera
         else:
             msg.attach(MIMEText(body, 'plain'))
         
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
-        server.login(SENDER_EMAIL, SENDER_PASSWORD)
-        server.send_message(msg)
-        server.quit()
+        # In test mode, skip SMTP sending
+        if not TEST_MODE:
+            server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+            server.starttls()
+            server.login(SENDER_EMAIL, SENDER_PASSWORD)
+            server.send_message(msg)
+            server.quit()
         
         # Log email to database
         conn = get_db_connection()
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        status = "Test-Logged" if TEST_MODE else "Sent"
         conn.execute("""
             INSERT INTO email_logs (recipient_email, subject, body, email_type, related_to, timestamp, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'Sent')
-        """, (recipient_email, subject, body, email_type, related_to, timestamp))
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (recipient_email, subject, body, email_type, related_to, timestamp, status))
         conn.commit()
         conn.close()
         
-        print(f"Email sent to {recipient_email} ({email_type})")
+        mode_text = "[TEST MODE]" if TEST_MODE else "[SENT]"
+        print(f"{mode_text} Email logged for {recipient_email} ({email_type})")
         return True
     except Exception as e:
-        print(f"Email sending failed: {str(e)}")
+        print(f"Email logging failed: {str(e)}")
         return False
+
+# --- PDF GENERATION UTILITIES ---
+def generate_statement_pdf(account_no, customer_name, account_type, balance, transactions, citizenship_no):
+    """Generate PDF account statement"""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=72, leftMargin=72, topMargin=72, bottomMargin=18)
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Title
+    title_style = ParagraphStyle('CustomTitle', parent=styles['Heading1'], fontSize=24, textColor=colors.HexColor('#2563eb'), spaceAfter=30, alignment=1)
+    elements.append(Paragraph("SHINE BANK", title_style))
+    elements.append(Paragraph("Account Statement", styles['Heading2']))
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Account Details
+    account_info = f"""
+    <b>Account Number:</b> {account_no}<br/>
+    <b>Customer Name:</b> {customer_name}<br/>
+    <b>Citizenship No:</b> {citizenship_no}<br/>
+    <b>Account Type:</b> {account_type}<br/>
+    <b>Current Balance:</b> NPR {balance:,.2f}<br/>
+    <b>Statement Date:</b> {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    """
+    elements.append(Paragraph(account_info, styles['Normal']))
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Transaction Table
+    if transactions:
+        transaction_data = [['Date', 'Type', 'Amount', 'Running Balance']]
+        for tx in transactions[-20:]:  # Last 20 transactions
+            transaction_data.append([
+                tx['timestamp'][:10],
+                tx['transaction_type'],
+                f"NPR {tx['amount']:,.2f}",
+                f"NPR {tx['running_balance']:,.2f}"
+            ])
+        
+        table = Table(transaction_data, colWidths=[1.5*inch, 1.2*inch, 1.3*inch, 1.5*inch])
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563eb')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 12),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.lightgrey])
+        ]))
+        elements.append(table)
+    
+    elements.append(Spacer(1, 0.3*inch))
+    elements.append(Paragraph("This is an official statement from Shine Bank. For queries, contact support@shinebank.npl", styles['Italic']))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return buffer
+
+def generate_receipt_pdf(receipt_data):
+    """Generate PDF transaction receipt"""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=72, leftMargin=72, topMargin=72, bottomMargin=18)
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Title
+    title_style = ParagraphStyle('CustomTitle', parent=styles['Heading1'], fontSize=20, textColor=colors.HexColor('#2563eb'), spaceAfter=20, alignment=1)
+    elements.append(Paragraph("SHINE BANK", title_style))
+    elements.append(Paragraph("Transaction Receipt", styles['Heading2']))
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # Receipt Details
+    receipt_html = f"""
+    <b>Transaction ID:</b> {receipt_data.get('transaction_id', 'N/A')}<br/>
+    <b>Account Number:</b> {receipt_data.get('account_no', 'N/A')}<br/>
+    <b>Customer Name:</b> {receipt_data.get('customer_name', 'N/A')}<br/>
+    <b>Transaction Type:</b> {receipt_data.get('transaction_type', 'N/A')}<br/>
+    <b>Amount:</b> NPR {receipt_data.get('amount', 0):,.2f}<br/>
+    <b>Running Balance:</b> NPR {receipt_data.get('running_balance', 0):,.2f}<br/>
+    <b>Date & Time:</b> {receipt_data.get('timestamp', 'N/A')}<br/>
+    """
+    elements.append(Paragraph(receipt_html, styles['Normal']))
+    elements.append(Spacer(1, 0.3*inch))
+    elements.append(Paragraph("Thank you for banking with Shine Bank!", styles['Italic']))
+    elements.append(Spacer(1, 0.1*inch))
+    elements.append(Paragraph("For support: support@shinebank.npl | Phone: +977-1-4160000", styles['Italic']))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return buffer
+
+def generate_daily_report_pdf(report_date, report_data):
+    """Generate PDF daily report"""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=72, leftMargin=72, topMargin=72, bottomMargin=18)
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Title
+    title_style = ParagraphStyle('CustomTitle', parent=styles['Heading1'], fontSize=22, textColor=colors.HexColor('#2563eb'), spaceAfter=20, alignment=1)
+    elements.append(Paragraph("SHINE BANK", title_style))
+    elements.append(Paragraph(f"Daily Report - {report_date}", styles['Heading2']))
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # Report Details
+    report_html = f"""
+    <b>Total Deposits:</b> NPR {report_data.get('total_deposits', 0):,.2f}<br/>
+    <b>Total Withdrawals:</b> NPR {report_data.get('total_withdrawals', 0):,.2f}<br/>
+    <b>Net Cash Flow:</b> NPR {report_data.get('net_cash_flow', 0):,.2f}<br/>
+    <b>Transaction Count:</b> {report_data.get('transaction_count', 0)}<br/>
+    <b>Active Employees:</b> {report_data.get('active_employees', 0)}<br/>
+    <b>New Accounts:</b> {report_data.get('new_accounts', 0)}<br/>
+    <b>New Customers:</b> {report_data.get('new_customers', 0)}<br/>
+    """
+    elements.append(Paragraph(report_html, styles['Normal']))
+    elements.append(Spacer(1, 0.3*inch))
+    elements.append(Paragraph(f"Report Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", styles['Italic']))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return buffer
+
 
 # --- DATABASE CONNECTION ---
 def get_db_connection():
@@ -73,6 +242,7 @@ def init_db():
             name TEXT NOT NULL,
             role TEXT CHECK(role IN ('Supervisor', 'Employee')) NOT NULL,
             department TEXT NOT NULL,
+            email TEXT,
             avatar TEXT NOT NULL,
             status TEXT CHECK(status IN ('Active', 'Inactive')) DEFAULT 'Active',
             work_status TEXT DEFAULT 'Idle',
@@ -247,14 +417,14 @@ def init_db():
     cursor.execute("SELECT COUNT(*) FROM users")
     if cursor.fetchone()[0] == 0:
         users_data = [
-            ("STF101", "admin", "admin123", "Super Admin", "Supervisor", "Administration", "SA", "Active", "Idle", None),
-            ("STF102", "manager", "manager123", "Manager Pradeep", "Supervisor", "Branch Management", "MP", "Active", "Idle", None),
-            ("EMP001", "rohan", "rohan123", "Rohan Sharma", "Employee", "Loan Processing", "RS", "Active", "Idle", None),
-            ("EMP002", "aarav", "aarav123", "Aarav Joshi", "Employee", "Customer Support", "AJ", "Active", "Idle", None),
-            ("EMP003", "sneha", "sneha123", "Sneha Shrestha", "Employee", "Risk & Compliance", "SS", "Active", "Idle", None),
-            ("EMP004", "kiran", "kiran123", "Kiran Thapa", "Employee", "IT Operations", "KT", "Active", "Idle", None)
+            ("STF101", "admin", "admin123", "Super Admin", "Supervisor", "Administration", "admin@shinebank.npl", "SA", "Active", "Idle", None),
+            ("STF102", "manager", "manager123", "Manager Pradeep", "Supervisor", "Branch Management", "pradeep.manager@shinebank.npl", "MP", "Active", "Idle", None),
+            ("EMP001", "rohan", "rohan123", "Rohan Sharma", "Employee", "Loan Processing", "rohan.sharma@shinebank.npl", "RS", "Active", "Idle", None),
+            ("EMP002", "aarav", "aarav123", "Aarav Joshi", "Employee", "Customer Support", "aarav.joshi@shinebank.npl", "AJ", "Active", "Idle", None),
+            ("EMP003", "sneha", "sneha123", "Sneha Shrestha", "Employee", "Risk & Compliance", "sneha.shrestha@shinebank.npl", "SS", "Active", "Idle", None),
+            ("EMP004", "kiran", "kiran123", "Kiran Thapa", "Employee", "IT Operations", "kiran.thapa@shinebank.npl", "KT", "Active", "Idle", None)
         ]
-        cursor.executemany("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", users_data)
+        cursor.executemany("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", users_data)
         
         # Initialize active timers for employees
         for emp_id in ["EMP001", "EMP002", "EMP003", "EMP004"]:
@@ -328,8 +498,32 @@ def init_db():
         ]
         cursor.executemany("INSERT INTO work_logs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", worklogs_data)
 
+    # 12. Notices Table (Announcements)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS notices (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            date_posted TEXT NOT NULL,
+            posted_by TEXT NOT NULL,
+            FOREIGN KEY (posted_by) REFERENCES users(id)
+        )
+    """)
+    cursor.execute("SELECT COUNT(*) FROM notices")
+    if cursor.fetchone()[0] == 0:
+        notices_data = [
+            ("NTC-101", "Core System Maintenance", 
+             "The core banking system will undergo scheduled database index optimization this Sunday from 02:00 AM to 04:00 AM. Mobile transfers may experience intermittent latency.",
+             (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d"), "STF102"),
+            ("NTC-102", "FY 2082/83 Closing Preparations", 
+             "All tellers are requested to complete pending ledger reconciliations by Friday evening. Supervisor authorization is required for transactions above NPR 5 Lakhs.",
+             datetime.now().strftime("%Y-%m-%d"), "STF101")
+        ]
+        cursor.executemany("INSERT INTO notices VALUES (?, ?, ?, ?, ?)", notices_data)
+
     conn.commit()
     conn.close()
+
 
 # --- SERVER STATIC FILES CONTROLS ---
 @app.route("/")
@@ -348,10 +542,10 @@ def login():
     password = data.get("password")
     
     conn = get_db_connection()
-    user = conn.execute("SELECT * FROM users WHERE username = ? AND password = ? AND status = 'Active'", (username, password)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE username = ? AND status = 'Active'", (username,)).fetchone()
     conn.close()
     
-    if user:
+    if user and verify_password(user["password"], password):
         return jsonify({
             "success": True, 
             "user": {
@@ -369,7 +563,7 @@ def login():
 @app.route("/api/users", methods=["GET"])
 def get_users():
     conn = get_db_connection()
-    users = conn.execute("SELECT id, username, name, role, department, avatar, status, work_status, current_task_id FROM users").fetchall()
+    users = conn.execute("SELECT id, username, name, role, department, email, avatar, status, work_status, current_task_id FROM users").fetchall()
     conn.close()
     return jsonify([dict(u) for u in users])
 
@@ -386,23 +580,77 @@ def create_user():
     name_parts = data['name'].split()
     avatar = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "US"
     
+    email = data.get("email", "")
+    
+    # ✅ HASH PASSWORD BEFORE STORING
+    hashed_password = hash_password(data['password'])
+    
     conn = get_db_connection()
     try:
         conn.execute("""
-            INSERT INTO users (id, username, password, name, role, department, avatar, status, work_status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', 'Idle')
-        """, (user_id, data['username'], data['password'], data['name'], role, data['department'], avatar))
+            INSERT INTO users (id, username, password, name, role, department, email, avatar, status, work_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', 'Idle')
+        """, (user_id, data['username'], hashed_password, data['name'], role, data['department'], email, avatar))
         
         # If it's an employee, also insert empty timer entry
         if role == "Employee":
             conn.execute("INSERT OR IGNORE INTO active_timers (employee_id, task_id, start_time, accumulated_seconds, is_running) VALUES (?, NULL, NULL, 0, 0)", (user_id,))
             
         conn.commit()
+        conn.close()
+        
+        # Send registration confirmation email
+        if email:
+            role_display = "Supervisor / Branch Manager" if role == "Supervisor" else "Employee"
+            email_subject = f"Welcome to Shine Bank - Registration Successful"
+            email_body = f"""
+Dear {data['name']},
+
+Welcome to Shine Bank! Your staff account has been successfully created.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ACCOUNT REGISTRATION DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Full Name:      {data['name']}
+Staff ID:       {user_id}
+Username:       {data['username']}
+Role:           {role_display}
+Department:     {data['department']}
+Email:          {email}
+Status:         Active
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+LOGIN CREDENTIALS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Username:       {data['username']}
+Password:       (Use the password you created during registration)
+Portal URL:     http://localhost:5000
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Important Notes:
+• Please keep your login credentials secure
+• Change your password after first login (recommended)
+• Contact IT Operations if you have any access issues
+• For support: support@shinebank.npl | Phone: +977-1-4160000
+
+Registration Date: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+
+Thank you for joining Shine Bank!
+
+Best regards,
+Shine Bank HR Department
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+            send_email(email, email_subject, email_body, is_html=False, email_type="Staff_Registration", related_to=user_id)
+        
+        return jsonify({"success": True, "user_id": user_id})
+        
     except sqlite3.IntegrityError:
         conn.close()
         return jsonify({"success": False, "message": "Username already exists."}), 400
-    conn.close()
-    return jsonify({"success": True, "user_id": user_id})
 
 @app.route("/api/users/<user_id>/status", methods=["PUT"])
 def toggle_user_status(user_id):
@@ -414,6 +662,122 @@ def toggle_user_status(user_id):
     conn.commit()
     conn.close()
     return jsonify({"success": True})
+
+# --- SEND EMAIL TO STAFF ---
+@app.route("/api/users/send-email", methods=["POST"])
+def send_email_to_staff():
+    """Send email to staff members"""
+    data = request.json
+    recipient_ids = data.get("recipient_ids", [])  # List of user IDs or "all"
+    subject = data.get("subject", "")
+    body = data.get("body", "")
+    
+    if not subject or not body:
+        return jsonify({"success": False, "message": "Subject and body are required."}), 400
+    
+    conn = get_db_connection()
+    
+    # Get recipients
+    if recipient_ids == "all":
+        recipients = conn.execute("SELECT id, name, email FROM users WHERE email IS NOT NULL AND email != '' AND status = 'Active'").fetchall()
+    else:
+        placeholders = ','.join('?' * len(recipient_ids))
+        recipients = conn.execute(f"SELECT id, name, email FROM users WHERE id IN ({placeholders}) AND email IS NOT NULL AND email != ''", recipient_ids).fetchall()
+    
+    if not recipients:
+        conn.close()
+        return jsonify({"success": False, "message": "No valid email recipients found."}), 404
+    
+    sent_count = 0
+    failed_count = 0
+    failed_recipients = []
+    
+    for recipient in recipients:
+        email = recipient["email"]
+        name = recipient["name"]
+        
+        # Send email
+        success = send_email(email, subject, body, is_html=False, email_type="Staff Notification", related_to=f"User: {recipient['id']}")
+        
+        if success:
+            sent_count += 1
+        else:
+            failed_count += 1
+            failed_recipients.append(f"{name} ({email})")
+    
+    conn.close()
+    
+    response = {
+        "success": True,
+        "sent_count": sent_count,
+        "failed_count": failed_count,
+        "message": f"Email sent to {sent_count} staff member(s)."
+    }
+    
+    if failed_recipients:
+        response["failed_recipients"] = failed_recipients
+    
+    return jsonify(response)
+
+# --- SEND EMAIL BY DEPARTMENT/ROLE ---
+@app.route("/api/users/send-email-by-role", methods=["POST"])
+def send_email_by_role():
+    """Send email to staff by role or department"""
+    data = request.json
+    role = data.get("role")  # "Supervisor", "Employee", etc.
+    department = data.get("department")  # "IT Operations", "Administration", etc.
+    subject = data.get("subject", "")
+    body = data.get("body", "")
+    
+    if not subject or not body:
+        return jsonify({"success": False, "message": "Subject and body are required."}), 400
+    
+    conn = get_db_connection()
+    
+    # Build query based on role or department
+    if role and department:
+        recipients = conn.execute("SELECT id, name, email FROM users WHERE role = ? AND department = ? AND email IS NOT NULL AND email != '' AND status = 'Active'", (role, department)).fetchall()
+    elif role:
+        recipients = conn.execute("SELECT id, name, email FROM users WHERE role = ? AND email IS NOT NULL AND email != '' AND status = 'Active'", (role,)).fetchall()
+    elif department:
+        recipients = conn.execute("SELECT id, name, email FROM users WHERE department = ? AND email IS NOT NULL AND email != '' AND status = 'Active'", (department,)).fetchall()
+    else:
+        conn.close()
+        return jsonify({"success": False, "message": "Role or department is required."}), 400
+    
+    if not recipients:
+        conn.close()
+        return jsonify({"success": False, "message": "No matching staff members found."}), 404
+    
+    sent_count = 0
+    failed_count = 0
+    failed_recipients = []
+    
+    for recipient in recipients:
+        email = recipient["email"]
+        name = recipient["name"]
+        
+        success = send_email(email, subject, body, is_html=False, email_type="Role-Based Notification", related_to=f"User: {recipient['id']}")
+        
+        if success:
+            sent_count += 1
+        else:
+            failed_count += 1
+            failed_recipients.append(f"{name} ({email})")
+    
+    conn.close()
+    
+    response = {
+        "success": True,
+        "sent_count": sent_count,
+        "failed_count": failed_count,
+        "message": f"Email sent to {sent_count} staff member(s)."
+    }
+    
+    if failed_recipients:
+        response["failed_recipients"] = failed_recipients
+    
+    return jsonify(response)
 
 # --- KYC CUSTOMER REGISTRATION & APPROVAL ---
 @app.route("/api/customers", methods=["GET"])
@@ -436,6 +800,54 @@ def register_customer():
             VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?)
         """, (kyc_id, data['fullname'], data['citizenship_no'], data['dob'], data['email'], data['phone'], today_date))
         conn.commit()
+        
+        # ✅ SEND REGISTRATION CONFIRMATION EMAIL TO CUSTOMER
+        customer_name = data['fullname']
+        customer_email = data['email']
+        citizenship_no = data['citizenship_no']
+        phone = data['phone']
+        dob = data['dob']
+        
+        confirmation_subject = "Account Registration Confirmation - Shine Bank KYC"
+        confirmation_body = f"""Dear {customer_name},
+
+Thank you for registering with Shine Bank!
+
+Your KYC Profile Details:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Customer ID: {kyc_id}
+Full Name: {customer_name}
+Citizenship No: {citizenship_no}
+Date of Birth: {dob}
+Phone: {phone}
+KYC Status: PENDING
+Registration Date: {today_date}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📌 WHAT'S NEXT?
+
+Your KYC application is under review. Our team will:
+1. Verify your documents (2-3 working days)
+2. Validate your information  
+3. Send you approval/rejection notification
+
+⏱️ Expected Timeline: 2-3 business days
+
+🔒 KEEP SAFE: Your KYC ID ({kyc_id}) is needed for:
+- Opening bank accounts
+- Applying for loans
+- Making online transactions
+
+❓ Need Help?
+📧 Email: support@shinebank.npl
+📞 Phone: +977-1-4160000
+
+Best Regards,
+Shine Bank KYC Team"""
+        
+        send_email(customer_email, confirmation_subject, confirmation_body, 
+                   email_type="KYC Registration Confirmation", related_to=f"Customer: {kyc_id}")
+        
     except sqlite3.IntegrityError:
         conn.close()
         return jsonify({"success": False, "message": "Citizenship number already registered."}), 400
@@ -448,9 +860,102 @@ def process_kyc(kyc_id):
     status = data.get("status") # 'Approved' or 'Rejected'
     
     conn = get_db_connection()
+    
+    # Get customer details before updating
+    customer = conn.execute("SELECT fullname, email FROM customers WHERE id = ?", (kyc_id,)).fetchone()
+    
+    if not customer:
+        conn.close()
+        return jsonify({"success": False, "message": "Customer not found."}), 404
+    
+    # Update KYC status
     conn.execute("UPDATE customers SET kyc_status = ? WHERE id = ?", (status, kyc_id))
     conn.commit()
     conn.close()
+    
+    # ✅ SEND KYC STATUS EMAIL
+    customer_name = customer['fullname']
+    customer_email = customer['email']
+    
+    if status == "Approved":
+        approval_subject = "Your KYC Has Been Approved! - Shine Bank"
+        approval_body = f"""Dear {customer_name},
+
+Great news! 🎉
+
+Your KYC application has been APPROVED!
+
+✅ KYC Status: APPROVED
+✅ KYC ID: {kyc_id}
+✅ Approval Date: {datetime.now().strftime("%Y-%m-%d")}
+
+🏦 NEXT STEP: Open Your Account
+
+You can now open:
+- Savings Account (Interest Rate: 2.5% p.a.)
+- Current Account (No minimum balance)
+- Fixed Deposit Account (Interest up to 7% p.a.)
+
+📲 You can open an account through:
+1. Online Portal: http://localhost:5000
+2. Mobile App: Shine Bank Mobile App
+3. Visit nearest branch with your KYC ID: {kyc_id}
+
+Required Documents at Branch:
+- Citizenship Certificate
+- This approval email
+- Your KYC ID: {kyc_id}
+
+🎁 Welcome Bonus: Enjoy special rates for first-time account holders!
+
+If you have any questions:
+📧 Email: support@shinebank.npl
+📞 Phone: +977-1-4160000
+
+Best Regards,
+Shine Bank KYC Team"""
+        
+        send_email(customer_email, approval_subject, approval_body,
+                   email_type="KYC Approved", related_to=f"Customer: {kyc_id}")
+    
+    elif status == "Rejected":
+        rejection_subject = "KYC Application Status - Shine Bank"
+        rejection_body = f"""Dear {customer_name},
+
+Thank you for your interest in Shine Bank.
+
+Unfortunately, your KYC application has been REJECTED.
+
+❌ KYC Status: REJECTED
+🆔 KYC ID: {kyc_id}
+
+📋 Reason: Please verify your documents and resubmit
+
+🔄 WHAT YOU CAN DO:
+
+Option 1: Try Again
+- Submit new application with correct information
+- Ensure all documents are clear and legible
+
+Option 2: Contact Us for Clarification
+📧 Email: kyc@shinebank.npl
+📞 Phone: +977-1-4160000
+
+Option 3: Visit Our Branch
+- Bring your documents
+- Speak with our KYC team in person
+- We'll help resolve any issues
+
+⏱️ Note: You can reapply anytime with updated documents.
+
+We look forward to helping you soon!
+
+Best Regards,
+Shine Bank KYC Team"""
+        
+        send_email(customer_email, rejection_subject, rejection_body,
+                   email_type="KYC Rejected", related_to=f"Customer: {kyc_id}")
+    
     return jsonify({"success": True})
 
 # --- ACCOUNT OPENING ---
@@ -496,6 +1001,62 @@ def open_account():
     conn.commit()
     conn.close()
     return jsonify({"success": True, "account_no": account_no})
+
+# --- DASHBOARD METRICS (SUPERVISOR) ---
+@app.route("/api/dashboard/metrics", methods=["GET"])
+def get_dashboard_metrics():
+    """Return key metrics for supervisor dashboard"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    # Work metrics
+    work_logs = cursor.execute("SELECT SUM(duration) as total_secs FROM work_logs").fetchone()
+    total_hours = round((work_logs['total_secs'] or 0) / 3600.0, 1) if work_logs['total_secs'] else 0
+    
+    tasks_total = cursor.execute("SELECT COUNT(*) as count FROM tasks").fetchone()['count']
+    tasks_completed = cursor.execute("SELECT COUNT(*) as count FROM tasks WHERE status = 'Completed'").fetchone()['count']
+    
+    active_employees = cursor.execute("SELECT COUNT(DISTINCT employee_id) as count FROM work_logs WHERE log_date = ?", 
+                                      (datetime.now().strftime("%Y-%m-%d"),)).fetchone()['count']
+    
+    # Banking metrics
+    total_assets_row = cursor.execute("""
+        SELECT COALESCE(SUM(a.balance), 0) + COALESCE(SUM(f.principal_amount), 0) as total
+        FROM accounts a LEFT JOIN fixed_deposits f ON a.account_no = f.account_no
+    """).fetchone()
+    total_assets = total_assets_row['total'] if total_assets_row['total'] else 0
+    
+    total_customers = cursor.execute("SELECT COUNT(*) as count FROM customers").fetchone()['count']
+    active_accounts = cursor.execute("SELECT COUNT(*) as count FROM accounts WHERE status = 'Active'").fetchone()['count']
+    pending_kyc = cursor.execute("SELECT COUNT(*) as count FROM customers WHERE kyc_status = 'Pending'").fetchone()['count']
+    
+    today_date = datetime.now().strftime("%Y-%m-%d")
+    today_deposits_row = cursor.execute("""
+        SELECT COALESCE(SUM(amount), 0) as total FROM transactions 
+        WHERE transaction_type = 'Deposit' AND DATE(timestamp) = ?
+    """, (today_date,)).fetchone()
+    today_deposits = today_deposits_row['total'] if today_deposits_row['total'] else 0
+    
+    conn.close()
+    
+    return jsonify({
+        "success": True,
+        "metrics": {
+            "total_hours": total_hours,
+            "tasks_completed": tasks_completed,
+            "tasks_total": tasks_total,
+            "active_employees": active_employees,
+            "total_assets": total_assets,
+            "total_customers": total_customers,
+            "active_accounts": active_accounts,
+            "pending_kyc": pending_kyc,
+            "today_deposits": today_deposits
+        },
+        "charts": {
+            "hours": {"labels": [], "data": []},
+            "categories": {"labels": [], "data": []}
+        }
+    })
 
 # --- TELLER CASH TRANSACTIONS (DEPOSIT / WITHDRAWAL) ---
 @app.route("/api/transactions", methods=["POST"])
@@ -880,81 +1441,6 @@ def delete_worklog(log_id):
     conn.close()
     return jsonify({"success": True})
 
-# --- SUPERVISOR DASHBOARD ANALYTICS METRICS ---
-@app.route("/api/dashboard/metrics", methods=["GET"])
-def get_dashboard_metrics():
-    conn = get_db_connection()
-    
-    # 1. Total Hours Logged
-    tot_seconds = conn.execute("SELECT SUM(duration) FROM work_logs").fetchone()[0] or 0
-    total_hours = round(tot_seconds / 3600.0, 1)
-    
-    # 2. Tasks Completed vs Total Tasks
-    total_tasks = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] or 0
-    completed_tasks = conn.execute("SELECT COUNT(*) FROM tasks WHERE status = 'Completed'").fetchone()[0] or 0
-    
-    # 3. Active Employees Today
-    active_emp_count = conn.execute("SELECT COUNT(DISTINCT id) FROM users WHERE role = 'Employee' AND (work_status = 'Working' OR id IN (SELECT DISTINCT employee_id FROM work_logs WHERE log_date = date('now', 'localtime')))").fetchone()[0] or 0
-    
-    # 4. Bank CBS Totals
-    total_deposits = conn.execute("SELECT SUM(balance) FROM accounts WHERE status = 'Active'").fetchone()[0] or 0.0
-    total_fd_principal = conn.execute("SELECT SUM(principal_amount) FROM fixed_deposits WHERE status = 'Active'").fetchone()[0] or 0.0
-    total_cbs_assets = total_deposits + total_fd_principal
-    
-    # 5. Work Hours by Team Member
-    members_hours = conn.execute("""
-        SELECT u.name, COALESCE(SUM(wl.duration), 0) as total_duration
-        FROM users u
-        LEFT JOIN work_logs wl ON u.id = wl.employee_id
-        WHERE u.role = 'Employee'
-        GROUP BY u.id
-    """).fetchall()
-    
-    chart_hours_labels = [row['name'] for row in members_hours]
-    chart_hours_data = [round(row['total_duration'] / 3600.0, 1) for row in members_hours]
-    
-    # 6. Task load distribution by category
-    categories = conn.execute("SELECT category, COUNT(*) as task_count FROM tasks GROUP BY category").fetchall()
-    chart_cat_labels = [row['category'] for row in categories]
-    chart_cat_data = [row['task_count'] for row in categories]
-    
-    # 7. Recent Transactions
-    recent_transactions = conn.execute("""
-        SELECT t.*, u.name as teller_name
-        FROM transactions t
-        JOIN users u ON t.processed_by = u.id
-        ORDER BY t.timestamp DESC
-        LIMIT 10
-    """).fetchall()
-    
-    # 8. Productivity Rate Calculation
-    productivity_rate = round((completed_tasks / total_tasks * 100), 1) if total_tasks > 0 else 0.0
-    
-    conn.close()
-    
-    return jsonify({
-        "metrics": {
-            "total_hours": total_hours,
-            "tasks_completed": completed_tasks,
-            "tasks_total": total_tasks,
-            "active_employees": active_emp_count,
-            "productivity_rate": productivity_rate,
-            "total_deposits": round(total_deposits, 2),
-            "total_fd": round(total_fd_principal, 2),
-            "total_assets": round(total_cbs_assets, 2)
-        },
-        "charts": {
-            "hours": {
-                "labels": chart_hours_labels,
-                "data": chart_hours_data
-            },
-            "categories": {
-                "labels": chart_cat_labels,
-                "data": chart_cat_data
-            }
-        },
-        "recent_txs": [dict(t) for t in recent_transactions]
-    })
 # --- LOAN MANAGEMENT SYSTEM ---
 @app.route("/api/loans", methods=["GET"])
 def get_loans():
@@ -1023,6 +1509,18 @@ def approve_loan(loan_id):
     conn.close()
     
     return jsonify({"success": True, "message": "Loan approved successfully"})
+
+@app.route("/api/loans/<loan_id>/reject", methods=["PUT"])
+def reject_loan(loan_id):
+    conn = get_db_connection()
+    loan = conn.execute("SELECT * FROM loans WHERE id = ?", (loan_id,)).fetchone()
+    if not loan:
+        conn.close()
+        return jsonify({"success": False, "message": "Loan not found"}), 404
+    conn.execute("UPDATE loans SET status = 'Rejected' WHERE id = ?", (loan_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Loan rejected successfully"})
 
 @app.route("/api/loans/<loan_id>/disburse", methods=["PUT"])
 def disburse_loan(loan_id):
@@ -1345,6 +1843,206 @@ def transaction_report():
         },
         "transactions": [dict(t) for t in txs]
     })
+
+# --- NOTICE BOARD SYSTEM ---
+@app.route("/api/notices", methods=["GET"])
+def get_notices():
+    conn = get_db_connection()
+    notices = conn.execute("""
+        SELECT n.*, u.name as sender_name
+        FROM notices n
+        JOIN users u ON n.posted_by = u.id
+        ORDER BY n.date_posted DESC
+    """).fetchall()
+    conn.close()
+    return jsonify([dict(n) for n in notices])
+
+@app.route("/api/notices", methods=["POST"])
+def post_notice():
+    data = request.json
+    notice_id = f"NTC-{100 + int(time.time() * 10) % 900}"
+    date_posted = datetime.now().strftime("%Y-%m-%d")
+    
+    conn = get_db_connection()
+    conn.execute("""
+        INSERT INTO notices (id, title, content, date_posted, posted_by)
+        VALUES (?, ?, ?, ?, ?)
+    """, (notice_id, data['title'], data['content'], date_posted, data['posted_by']))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "notice_id": notice_id})
+
+@app.route("/api/notices/<notice_id>", methods=["DELETE"])
+def delete_notice(notice_id):
+    conn = get_db_connection()
+    conn.execute("DELETE FROM notices WHERE id = ?", (notice_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True})
+
+# --- PDF EXPORT ENDPOINTS ---
+@app.route("/api/accounts/<account_no>/statement/pdf", methods=["GET"])
+def export_statement_pdf(account_no):
+    """Export account statement as PDF"""
+    from_date = request.args.get("from_date")
+    to_date = request.args.get("to_date")
+    
+    conn = get_db_connection()
+    
+    # Get account & customer info
+    account = conn.execute("""
+        SELECT a.*, c.fullname as customer_name, c.citizenship_no
+        FROM accounts a
+        JOIN customers c ON a.customer_id = c.id
+        WHERE a.account_no = ?
+    """, (account_no,)).fetchone()
+    
+    if not account:
+        conn.close()
+        return jsonify({"success": False, "message": "Account not found"}), 404
+    
+    # Get transactions
+    if from_date and to_date:
+        txs = conn.execute("""
+            SELECT * FROM transactions
+            WHERE account_no = ? AND timestamp BETWEEN ? AND ?
+            ORDER BY timestamp DESC
+        """, (account_no, from_date, to_date)).fetchall()
+    else:
+        txs = conn.execute("""
+            SELECT * FROM transactions
+            WHERE account_no = ?
+            ORDER BY timestamp DESC
+            LIMIT 100
+        """, (account_no,)).fetchall()
+    
+    conn.close()
+    
+    # Generate PDF
+    pdf_buffer = generate_statement_pdf(
+        account["account_no"],
+        account["customer_name"],
+        account["account_type"],
+        account["balance"],
+        [dict(t) for t in txs],
+        account["citizenship_no"]
+    )
+    
+    return send_file(
+        pdf_buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f"statement_{account_no}_{datetime.now().strftime('%Y%m%d')}.pdf"
+    )
+
+@app.route("/api/transactions/<transaction_id>/receipt/pdf", methods=["GET"])
+def export_receipt_pdf(transaction_id):
+    """Export transaction receipt as PDF"""
+    conn = get_db_connection()
+    
+    tx = conn.execute("SELECT * FROM transactions WHERE id = ?", (transaction_id,)).fetchone()
+    
+    if not tx:
+        conn.close()
+        return jsonify({"success": False, "message": "Transaction not found"}), 404
+    
+    # Get customer name
+    customer = conn.execute("""
+        SELECT fullname FROM customers
+        WHERE id = (SELECT customer_id FROM accounts WHERE account_no = ?)
+    """, (tx['account_no'],)).fetchone()
+    
+    conn.close()
+    
+    receipt_data = {
+        'transaction_id': tx['id'],
+        'account_no': tx['account_no'],
+        'customer_name': customer['fullname'] if customer else 'N/A',
+        'transaction_type': tx['transaction_type'],
+        'amount': tx['amount'],
+        'running_balance': tx['running_balance'],
+        'timestamp': tx['timestamp']
+    }
+    
+    # Generate PDF
+    pdf_buffer = generate_receipt_pdf(receipt_data)
+    
+    return send_file(
+        pdf_buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f"receipt_{transaction_id}_{datetime.now().strftime('%Y%m%d')}.pdf"
+    )
+
+@app.route("/api/reports/daily/pdf", methods=["GET"])
+def export_daily_report_pdf():
+    """Export daily report as PDF"""
+    report_date = request.args.get("date", datetime.now().strftime("%Y-%m-%d"))
+    
+    conn = get_db_connection()
+    
+    # Calculate report metrics
+    deposits = conn.execute("""
+        SELECT SUM(amount) as total
+        FROM transactions
+        WHERE transaction_type = 'Deposit' AND DATE(timestamp) = ?
+    """, (report_date,)).fetchone()
+    
+    withdrawals = conn.execute("""
+        SELECT SUM(amount) as total
+        FROM transactions
+        WHERE transaction_type = 'Withdrawal' AND DATE(timestamp) = ?
+    """, (report_date,)).fetchone()
+    
+    tx_count = conn.execute("""
+        SELECT COUNT(*) as count
+        FROM transactions
+        WHERE DATE(timestamp) = ?
+    """, (report_date,)).fetchone()
+    
+    new_accounts = conn.execute("""
+        SELECT COUNT(*) as count
+        FROM accounts
+        WHERE DATE(date_opened) = ?
+    """, (report_date,)).fetchone()
+    
+    new_customers = conn.execute("""
+        SELECT COUNT(*) as count
+        FROM customers
+        WHERE DATE(registration_date) = ?
+    """, (report_date,)).fetchone()
+    
+    active_employees = conn.execute("""
+        SELECT COUNT(DISTINCT checked_in_by) as count
+        FROM work_logs
+        WHERE DATE(log_date) = ?
+    """, (report_date,)).fetchone()
+    
+    conn.close()
+    
+    total_deposits = deposits['total'] if deposits['total'] else 0
+    total_withdrawals = withdrawals['total'] if withdrawals['total'] else 0
+    
+    report_data = {
+        'total_deposits': total_deposits,
+        'total_withdrawals': total_withdrawals,
+        'net_cash_flow': total_deposits - total_withdrawals,
+        'transaction_count': tx_count['count'],
+        'new_accounts': new_accounts['count'],
+        'new_customers': new_customers['count'],
+        'active_employees': active_employees['count']
+    }
+    
+    # Generate PDF
+    pdf_buffer = generate_daily_report_pdf(report_date, report_data)
+    
+    return send_file(
+        pdf_buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f"daily_report_{report_date}.pdf"
+    )
+
 if __name__ == "__main__":
     init_db()
     print("Database configured successfully.")
